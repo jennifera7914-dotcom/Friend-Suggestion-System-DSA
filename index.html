@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Friend Suggestion System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-[#eef1f3] text-[#2b3a42] max-w-3xl mx-auto my-9 px-4 leading-relaxed font-sans">
+
+  <h1 class="text-2xl font-bold text-[#24333b] pb-3 mb-5 border-b-2 border-[#cbd5db]">
+    Friend Suggestion System
+  </h1>
+
+  <!-- Status Banner -->
+  <div id="statusBox" class="hidden bg-[#e4f2f1] text-[#0f524c] border border-[#b4d8d4] px-3.5 py-2.5 rounded-md mb-4 text-sm font-medium"></div>
+
+  <!-- Add User & Connect Friends -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+    <div class="bg-[#fafbfc] border border-[#d3dce0] rounded-lg p-4">
+      <h2 class="text-base font-semibold text-[#2b3a42] mb-3">Add User</h2>
+      <form onsubmit="handleAddUser(event)">
+        <input id="newUserName" type="text" placeholder="Enter name" required
+          class="w-full px-3 py-2 mb-2.5 border border-[#c2cdd3] rounded-md bg-[#f4f6f8] text-[#2b3a42] text-sm focus:outline-none focus:border-[#0f766e] focus:bg-white" />
+        <button type="submit"
+          class="w-full py-2 px-3.5 rounded-md bg-[#0f766e] hover:bg-[#0d5f59] text-slate-50 text-sm font-semibold cursor-pointer">
+          Add User
+        </button>
+      </form>
+    </div>
+
+    <div class="bg-[#fafbfc] border border-[#d3dce0] rounded-lg p-4">
+      <h2 class="text-base font-semibold text-[#2b3a42] mb-3">Connect Friends</h2>
+      <form onsubmit="handleConnect(event)">
+        <select id="user1Select" required
+          class="w-full px-3 py-2 mb-2.5 border border-[#c2cdd3] rounded-md bg-[#f4f6f8] text-[#2b3a42] text-sm focus:outline-none focus:border-[#0f766e] focus:bg-white">
+          <option value="">Select first user</option>
+        </select>
+        <select id="user2Select" required
+          class="w-full px-3 py-2 mb-2.5 border border-[#c2cdd3] rounded-md bg-[#f4f6f8] text-[#2b3a42] text-sm focus:outline-none focus:border-[#0f766e] focus:bg-white">
+          <option value="">Select second user</option>
+        </select>
+        <button type="submit"
+          class="w-full py-2 px-3.5 rounded-md bg-[#0f766e] hover:bg-[#0d5f59] text-slate-50 text-sm font-semibold cursor-pointer">
+          Connect Friends
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- People You May Know -->
+  <div class="bg-[#fafbfc] border border-[#d3dce0] rounded-lg p-4 mb-4">
+    <h2 class="text-base font-semibold text-[#2b3a42] mb-3">People You May Know</h2>
+    <form onsubmit="handleSuggest(event)" class="flex gap-2.5">
+      <select id="suggestSelect" required
+        class="w-full px-3 py-2 border border-[#c2cdd3] rounded-md bg-[#f4f6f8] text-[#2b3a42] text-sm focus:outline-none focus:border-[#0f766e] focus:bg-white">
+        <option value="">Select a user</option>
+      </select>
+      <button type="submit"
+        class="w-52 py-2 px-3.5 rounded-md bg-[#0f766e] hover:bg-[#0d5f59] text-slate-50 text-sm font-semibold cursor-pointer">
+        Find Suggestions
+      </button>
+    </form>
+    <div id="suggestionsOutput" class="mt-3 text-sm"></div>
+  </div>
+
+  <!-- Network Table -->
+  <div class="bg-[#fafbfc] border border-[#d3dce0] rounded-lg p-4">
+    <h2 class="text-base font-semibold text-[#2b3a42] mb-3">
+      Network (<span id="userCount">0</span>)
+    </h2>
+    <div id="networkContainer"></div>
+  </div>
+
+  <script>
+    async function fetchApi(url, selectedSuggestUser = "") {
+      const res = await fetch(url);
+      const data = await res.json();
+      renderUI(data, selectedSuggestUser);
+    }
+
+    function renderUI(data, selectedSuggestUser) {
+      // Status message
+      const statusBox = document.getElementById("statusBox");
+      if (data.message) {
+        statusBox.textContent = data.message;
+        statusBox.classList.remove("hidden");
+      } else {
+        statusBox.classList.add("hidden");
+      }
+
+      // Populate dropdowns
+      const selects = ["user1Select", "user2Select", "suggestSelect"];
+      const placeholders = ["Select first user", "Select second user", "Select a user"];
+      selects.forEach((id, idx) => {
+        const el = document.getElementById(id);
+        const currentVal = id === "suggestSelect" ? selectedSuggestUser : "";
+        el.innerHTML = `<option value="">${placeholders[idx]}</option>` +
+          data.users.map(u => `<option value="${u.name}" ${u.name === currentVal ? "selected" : ""}>${u.name}</option>`).join("");
+      });
+
+      // Render suggestions
+      const sugDiv = document.getElementById("suggestionsOutput");
+      if (!selectedSuggestUser) {
+        sugDiv.innerHTML = "";
+      } else if (data.suggestions.length === 0) {
+        sugDiv.innerHTML = `<p class="text-[#5a6b75]">No suggestions available for ${selectedSuggestUser}.</p>`;
+      } else {
+        sugDiv.innerHTML = `<ul class="list-disc pl-5 space-y-1.5">` +
+          data.suggestions.map(s =>
+            `<li><strong>${s.name}</strong> <span class="text-[#5a6b75] text-xs ml-1.5">(${s.mutual} mutual ${s.mutual > 1 ? "friends" : "friend"})</span></li>`
+          ).join("") + `</ul>`;
+      }
+
+      // Render network table
+      document.getElementById("userCount").textContent = data.users.length;
+      const netDiv = document.getElementById("networkContainer");
+      if (data.users.length === 0) {
+        netDiv.innerHTML = `<p class="text-[#5a6b75] text-sm">No users added yet.</p>`;
+      } else {
+        netDiv.innerHTML = `
+          <table class="w-full border-collapse text-sm">
+            <thead>
+              <tr class="bg-[#e6ecef] text-[#2b3a42] border-b border-[#ccd5db] text-left">
+                <th class="py-2 px-2.5 w-12 font-semibold">#</th>
+                <th class="py-2 px-2.5 w-44 font-semibold">User</th>
+                <th class="py-2 px-2.5 font-semibold">Friends</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${data.users.map((u, i) => `
+                <tr class="border-b border-[#e5eaee]">
+                  <td class="p-2.5">${i + 1}</td>
+                  <td class="p-2.5 font-semibold">${u.name}</td>
+                  <td class="p-2.5">
+                    ${u.friends.length > 0
+                      ? u.friends.map(f => `<span class="inline-block bg-[#e6f1f0] border border-[#bdd6d3] text-[#115e59] px-2 py-0.5 rounded text-xs font-medium mr-1 my-0.5">${f}</span>`).join("")
+                      : `<span class="text-[#7d8c94]">None</span>`}
+                  </td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>`;
+      }
+    }
+
+    function handleAddUser(e) {
+      e.preventDefault();
+      const input = document.getElementById("newUserName");
+      fetchApi(`/api/add?name=${encodeURIComponent(input.value.trim())}`);
+      input.value = "";
+    }
+
+    function handleConnect(e) {
+      e.preventDefault();
+      const u1 = document.getElementById("user1Select").value;
+      const u2 = document.getElementById("user2Select").value;
+      fetchApi(`/api/connect?u1=${encodeURIComponent(u1)}&u2=${encodeURIComponent(u2)}`);
+    }
+
+    function handleSuggest(e) {
+      e.preventDefault();
+      const user = document.getElementById("suggestSelect").value;
+      fetchApi(`/api/suggest?user=${encodeURIComponent(user)}`, user);
+    }
+
+    // Load initial network on page open
+    fetchApi("/api/data");
+  </script>
+</body>
+</html>
